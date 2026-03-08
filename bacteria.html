@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BacTrack — Bacterial Growth</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --white: #ffffff;
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --border: #e8e8e4;
+    --border2: #d4d4ce;
+    --text: #1a1a18;
+    --muted: #8a8a80;
+    --accent: #2d6a4f;
+    --accent-light: #e8f5ee;
+    --accent2: #1b4332;
+    --warn: #b45309;
+    --warn-light: #fef3c7;
+    --danger: #9b1c1c;
+    --danger-light: #fee2e2;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+    padding: 0 40px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo { display: flex; align-items: center; gap: 10px; }
+
+  .logo-mark {
+    width: 32px; height: 32px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .logo-name { font-family: 'DM Serif Display', serif; font-size: 18px; }
+  .logo-name span { color: var(--accent); }
+
+  .header-formula {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px; color: var(--muted);
+    background: var(--bg); padding: 6px 14px;
+    border-radius: 100px; border: 1px solid var(--border);
+  }
+
+  .header-formula b { color: var(--accent); font-weight: 500; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 40px 40px 80px; }
+
+  .page-title { margin-bottom: 32px; }
+  .page-title h2 { font-family: 'DM Serif Display', serif; font-size: 28px; font-weight: 400; letter-spacing: -0.5px; margin-bottom: 4px; }
+  .page-title p { font-size: 14px; color: var(--muted); font-weight: 300; }
+
+  .grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: 1fr; }
+    header { padding: 0 20px; }
+    .container { padding: 24px 20px 60px; }
+    .header-formula { display: none; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .card:nth-child(2) { animation-delay: 0.07s; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .card-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .card-title { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.6px; text-transform: uppercase; }
+
+  .card-body { padding: 24px; }
+
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 24px; }
+
+  .preset {
+    border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+    padding: 10px 14px; cursor: pointer; background: transparent;
+    text-align: left; transition: all 0.15s; font-family: 'DM Sans', sans-serif;
+  }
+
+  .preset:hover { border-color: var(--accent); background: var(--accent-light); }
+  .preset.active { border-color: var(--accent); background: var(--accent-light); }
+
+  .preset-name { font-size: 13px; font-weight: 600; color: var(--text); display: block; margin-bottom: 1px; }
+  .preset.active .preset-name { color: var(--accent2); }
+  .preset-sub { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+  .field { margin-bottom: 20px; }
+
+  .field-label { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .field-label span { font-size: 13px; font-weight: 500; }
+  .field-label .hint { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; font-weight: 400; }
+
+  input[type="number"] {
+    width: 100%; padding: 10px 14px;
+    border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+    font-family: 'DM Mono', monospace; font-size: 15px; color: var(--text);
+    background: var(--white); outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+  input[type="number"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(45,106,79,0.1);
+  }
+
+  .slider-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+
+  input[type="range"] {
+    flex: 1; -webkit-appearance: none; height: 4px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent) var(--pct,50%), var(--border2) var(--pct,50%));
+    outline: none; cursor: pointer; border: none; padding: 0;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: white; border: 2px solid var(--accent);
+    box-shadow: 0 1px 4px rgba(0,0,0,0.15); cursor: pointer; transition: transform 0.1s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+
+  .slider-val { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--accent2); font-weight: 500; min-width: 52px; text-align: right; }
+
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  .btn-calc {
+    width: 100%; background: var(--accent); color: white;
+    border: none; border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600;
+    padding: 13px; cursor: pointer; transition: all 0.15s; letter-spacing: 0.2px;
+  }
+
+  .btn-calc:hover { background: var(--accent2); box-shadow: 0 4px 12px rgba(45,106,79,0.3); transform: translateY(-1px); }
+  .btn-calc:active { transform: translateY(0); }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+
+  .stat {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px 16px; transition: all 0.3s;
+  }
+
+  .stat.updated { background: var(--accent-light); border-color: #a7d7b7; }
+
+  .stat-label { font-size: 11px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .stat-value { font-family: 'DM Mono', monospace; font-size: 17px; font-weight: 500; color: var(--text); }
+  .stat-unit { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .risk-wrap { margin-top: 20px; }
+  .risk-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .risk-title { font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .risk-badge { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 100px; letter-spacing: 0.3px; }
+  .risk-low   { background: var(--accent-light); color: var(--accent2); }
+  .risk-mod   { background: var(--warn-light);   color: var(--warn); }
+  .risk-high  { background: var(--danger-light); color: var(--danger); }
+
+  .risk-bar-bg { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .risk-bar-fill { height: 100%; border-radius: 3px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1), background 0.4s; background: var(--accent); }
+
+  .right-col { display: flex; flex-direction: column; gap: 20px; }
+
+  .chart-wrap { position: relative; height: 280px; }
+
+  .info-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 0 24px 20px; }
+
+  .info-chip { text-align: center; padding: 12px; background: var(--bg); border-radius: var(--radius-sm); border: 1px solid var(--border); }
+  .info-chip-val { font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; color: var(--accent2); margin-bottom: 2px; }
+  .info-chip-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+
+  .table-scroll { overflow-x: auto; }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  thead th {
+    font-size: 11px; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.5px;
+    padding: 12px 20px; text-align: right;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  thead th:first-child { text-align: left; }
+
+  tbody tr { transition: background 0.1s; }
+  tbody tr:hover { background: var(--bg); }
+
+  td {
+    padding: 11px 20px; font-size: 13px; color: var(--text);
+    text-align: right; border-bottom: 1px solid var(--border);
+    font-family: 'DM Mono', monospace;
+  }
+
+  td:first-child { text-align: left; font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--muted); font-weight: 500; }
+  td.nt-val { color: var(--accent2); font-weight: 500; }
+
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 100px; font-size: 11px; font-weight: 500; font-family: 'DM Sans', sans-serif; }
+  .pill-low  { background: var(--accent-light); color: var(--accent2); }
+  .pill-mod  { background: var(--warn-light);   color: var(--warn); }
+  .pill-high { background: var(--danger-light); color: var(--danger); }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 14px; }
+
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/>
+      </svg>
+    </div>
+    <span class="logo-name">Bac<span>Track</span></span>
+  </div>
+  <div class="header-formula">N(t) = N₀ · e <sup><b>rt</b></sup></div>
+</header>
+
+<div class="container">
+  <div class="page-title">
+    <h2>Bacterial Growth Monitor</h2>
+    <p>Model exponential growth using N(t) = N₀ · e<sup>rt</sup></p>
+  </div>
+
+  <div class="grid">
+
+    <!-- LEFT PANEL -->
+    <div class="card">
+      <div class="card-header"><span class="card-title">Parameters</span></div>
+      <div class="card-body">
+
+        <div style="font-size:12px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px">Species Presets</div>
+        <div class="presets">
+          <button class="preset active" onclick="applyPreset('ecoli',this)">
+            <span class="preset-name">E. coli</span>
+            <span class="preset-sub">r = 0.693 h⁻¹</span>
+          </button>
+          <button class="preset" onclick="applyPreset('staph',this)">
+            <span class="preset-name">S. aureus</span>
+            <span class="preset-sub">r = 0.462 h⁻¹</span>
+          </button>
+          <button class="preset" onclick="applyPreset('salmonella',this)">
+            <span class="preset-name">Salmonella</span>
+            <span class="preset-sub">r = 0.347 h⁻¹</span>
+          </button>
+          <button class="preset" onclick="applyPreset('custom',this)">
+            <span class="preset-name">Custom</span>
+            <span class="preset-sub">set manually</span>
+          </button>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Initial Population (N₀)</span>
+            <span class="hint">cells</span>
+          </div>
+          <input type="number" id="n0" value="1000" min="1" step="1">
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Growth Rate (r)</span>
+            <span class="hint">per hour</span>
+          </div>
+          <div class="slider-row">
+            <input type="range" id="rSlider" min="0.01" max="2" step="0.001" value="0.693" oninput="syncR(this)">
+            <span class="slider-val" id="rDisplay">0.693</span>
+          </div>
+          <input type="number" id="rInput" value="0.693" min="0.001" max="10" step="0.001" oninput="syncRInput(this)">
+        </div>
+
+        <div class="field">
+          <div class="field-label">
+            <span>Time (t)</span>
+            <span class="hint">hours</span>
+          </div>
+          <div class="slider-row">
+            <input type="range" id="tSlider" min="1" max="48" step="1" value="12" oninput="syncT(this)">
+            <span class="slider-val" id="tDisplay">12 h</span>
+          </div>
+        </div>
+
+        <button class="btn-calc" onclick="calculate()">Calculate Growth</button>
+
+        <div class="stats">
+          <div class="stat" id="s1"><div class="stat-label">N(t) at t = T</div><div class="stat-value" id="vNt">—</div><div class="stat-unit">cells</div></div>
+          <div class="stat" id="s2"><div class="stat-label">Doubling Time</div><div class="stat-value" id="vDbl">—</div><div class="stat-unit">hours</div></div>
+          <div class="stat" id="s3"><div class="stat-label">Fold Increase</div><div class="stat-value" id="vFold">—</div><div class="stat-unit">N(t) / N₀</div></div>
+          <div class="stat" id="s4"><div class="stat-label">Growth Rate</div><div class="stat-value" id="vRate">—</div><div class="stat-unit">cells / hour</div></div>
+        </div>
+
+        <div class="risk-wrap" id="riskWrap" style="display:none">
+          <div class="risk-header">
+            <span class="risk-title">Contamination Risk</span>
+            <span class="risk-badge" id="riskBadge">—</span>
+          </div>
+          <div class="risk-bar-bg"><div class="risk-bar-fill" id="riskFill" style="width:0%"></div></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right-col">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Growth Curve</span>
+          <span id="chartMeta" style="font-size:12px;color:var(--muted);font-family:'DM Mono',monospace"></span>
+        </div>
+        <div id="infoRow" class="info-row" style="display:none">
+          <div class="info-chip"><div class="info-chip-val" id="iDoub">—</div><div class="info-chip-label">Doubling time (h)</div></div>
+          <div class="info-chip"><div class="info-chip-val" id="iDoublings">—</div><div class="info-chip-label">Doublings in t</div></div>
+          <div class="info-chip"><div class="info-chip-val" id="iLog">—</div><div class="info-chip-label">Log₁₀ growth</div></div>
+        </div>
+        <div class="card-body" style="padding-top:0">
+          <div class="chart-wrap"><canvas id="chart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Time Series</span></div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th><th>N(t)</th><th>Fold ×</th><th>Rate (cells/h)</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="tbody">
+              <tr><td colspan="5"><div class="empty-state">Run a calculation to see data</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let chartInst = null;
+const presets = { ecoli: 0.693, staph: 0.462, salmonella: 0.347, custom: null };
+
+function applyPreset(key, el) {
+  document.querySelectorAll('.preset').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  if (presets[key] !== null) setR(presets[key]);
+}
+
+function setR(v) {
+  document.getElementById('rInput').value = v;
+  document.getElementById('rSlider').value = Math.min(v, 2);
+  document.getElementById('rDisplay').textContent = parseFloat(v).toFixed(3);
+  updateBg(document.getElementById('rSlider'));
+}
+
+function syncR(el) {
+  const v = parseFloat(el.value);
+  document.getElementById('rDisplay').textContent = v.toFixed(3);
+  document.getElementById('rInput').value = v.toFixed(3);
+  updateBg(el);
+}
+
+function syncRInput(el) {
+  const v = parseFloat(el.value);
+  if (!isNaN(v) && v >= 0.01) {
+    document.getElementById('rSlider').value = Math.min(v, 2);
+    document.getElementById('rDisplay').textContent = v.toFixed(3);
+    updateBg(document.getElementById('rSlider'));
+  }
+}
+
+function syncT(el) {
+  document.getElementById('tDisplay').textContent = el.value + ' h';
+  updateBg(el);
+}
+
+function updateBg(el) {
+  const min = parseFloat(el.min), max = parseFloat(el.max), val = parseFloat(el.value);
+  el.style.setProperty('--pct', ((val - min) / (max - min) * 100).toFixed(1) + '%');
+}
+
+function fmt(n) {
+  if (n >= 1e12) return (n/1e12).toFixed(2)+'T';
+  if (n >= 1e9)  return (n/1e9).toFixed(2)+'B';
+  if (n >= 1e6)  return (n/1e6).toFixed(2)+'M';
+  if (n >= 1e3)  return (n/1e3).toFixed(2)+'k';
+  return n.toFixed(0);
+}
+
+function flash(id, val) {
+  document.getElementById(id).textContent = val;
+  const card = document.getElementById(id).closest('.stat');
+  card.classList.remove('updated');
+  void card.offsetWidth;
+  card.classList.add('updated');
+  setTimeout(() => card.classList.remove('updated'), 1200);
+}
+
+function calculate() {
+  const N0 = parseFloat(document.getElementById('n0').value);
+  const r  = parseFloat(document.getElementById('rInput').value);
+  const T  = parseInt(document.getElementById('tSlider').value);
+  if (isNaN(N0) || isNaN(r) || N0 <= 0 || r <= 0) return;
+
+  const Nt = N0 * Math.exp(r * T);
+  const dbl = Math.LN2 / r;
+  const fold = Math.exp(r * T);
+
+  flash('vNt',   Nt.toExponential(3));
+  flash('vDbl',  dbl.toFixed(2));
+  flash('vFold', fold.toFixed(2) + '×');
+  flash('vRate', (r * Nt).toExponential(2));
+
+  document.getElementById('infoRow').style.display = 'grid';
+  document.getElementById('iDoub').textContent = dbl.toFixed(2);
+  document.getElementById('iDoublings').textContent = (T / dbl).toFixed(1);
+  document.getElementById('iLog').textContent = Math.log10(fold).toFixed(2);
+  document.getElementById('chartMeta').textContent = `N₀=${fmt(N0)} · r=${r} · t=${T}h`;
+
+  const logFold = Math.log10(fold);
+  document.getElementById('riskWrap').style.display = 'block';
+  const fill = document.getElementById('riskFill');
+  const badge = document.getElementById('riskBadge');
+  fill.style.width = Math.min(logFold / 9 * 100, 100) + '%';
+  if (logFold < 3) { fill.style.background='var(--accent)'; badge.textContent='Low'; badge.className='risk-badge risk-low'; }
+  else if (logFold < 6) { fill.style.background='var(--warn)'; badge.textContent='Moderate'; badge.className='risk-badge risk-mod'; }
+  else { fill.style.background='var(--danger)'; badge.textContent='High'; badge.className='risk-badge risk-high'; }
+
+  const pts = Math.min(T * 6, 120);
+  const labels = [], data = [];
+  for (let i = 0; i <= pts; i++) {
+    const t = (T / pts) * i;
+    labels.push(t.toFixed(2));
+    data.push(N0 * Math.exp(r * t));
+  }
+
+  if (chartInst) chartInst.destroy();
+  const ctx = document.getElementById('chart').getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 280);
+  grad.addColorStop(0, 'rgba(45,106,79,0.12)');
+  grad.addColorStop(1, 'rgba(45,106,79,0)');
+
+  chartInst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{ data, borderColor: '#2d6a4f', backgroundColor: grad, borderWidth: 2,
+        pointRadius: 0, pointHoverRadius: 5,
+        pointHoverBackgroundColor: '#2d6a4f', pointHoverBorderColor: 'white', pointHoverBorderWidth: 2,
+        fill: true, tension: 0.4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'white', borderColor: '#e8e8e4', borderWidth: 1,
+          titleColor: '#8a8a80', bodyColor: '#1b4332', padding: 12,
+          titleFont: { family: 'DM Sans', size: 12 },
+          bodyFont: { family: 'DM Mono', size: 13 },
+          callbacks: {
+            title: items => `t = ${parseFloat(items[0].label).toFixed(1)} hours`,
+            label: item => ' N(t) = ' + item.raw.toExponential(3)
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: '#f0f0ec', drawTicks: false },
+          ticks: { color: '#b0b0a8', font: { family: 'DM Mono', size: 11 }, maxTicksLimit: 8, callback: (_, i) => parseFloat(labels[i]).toFixed(0) + 'h' },
+          border: { color: '#e8e8e4' }
+        },
+        y: {
+          grid: { color: '#f0f0ec', drawTicks: false },
+          ticks: { color: '#b0b0a8', font: { family: 'DM Mono', size: 11 }, callback: v => fmt(v) },
+          border: { color: '#e8e8e4' }
+        }
+      }
+    }
+  });
+
+  const times = [0,1,2,3,4,6,8,10,12,16,20,24,T].filter((v,i,a)=>v<=T&&a.indexOf(v)===i).sort((a,b)=>a-b);
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  times.forEach(t => {
+    const nt = N0 * Math.exp(r * t);
+    const f = Math.exp(r * t);
+    const lf = Math.log10(f);
+    let pc, pt;
+    if (lf > 6) { pc='pill-high'; pt='Rapid'; }
+    else if (lf > 3) { pc='pill-mod'; pt='Moderate'; }
+    else { pc='pill-low'; pt='Slow'; }
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${t}h</td><td class="nt-val">${nt.toExponential(3)}</td><td>${f.toFixed(2)}×</td><td>${(r*nt).toExponential(2)}</td><td><span class="pill ${pc}">${pt}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+window.onload = () => {
+  updateBg(document.getElementById('rSlider'));
+  updateBg(document.getElementById('tSlider'));
+  calculate();
+};
+</script>
+</body>
+</html>
